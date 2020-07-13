@@ -1,3 +1,15 @@
+const logger = {
+  info: (message, extra = {}) => {
+    document.getElementById('logs').innerHTML = 
+      document.getElementById('logs').innerHTML + 
+      '<div>' +
+        '<div>' + message + '</div>' + 
+        '<div>' + JSON.stringify(extra) + '</div>' +
+      '</div>';
+  }
+}
+logger.info('INIT')
+
 const context = cast.framework.CastReceiverContext.getInstance();
 const playerManager = context.getPlayerManager();
 
@@ -58,17 +70,26 @@ playerManager.setMessageInterceptor(
   cast.framework.messages.MessageType.LOAD,
   request => {
     castDebugLogger.info(LOG_TAG, 'Intercepting LOAD request');
+    logger.info('Intercepting LOAD request', request)
 
-    // Map contentId to entity
-    if (request.media && request.media.entity) {
-      request.media.contentId = request.media.entity;
-    }
+    return new Promise((resolve, reject) => {
+      // Map contentId to entity
+      if (request.media && request.media.entity) {
+        request.media.contentId = request.media.entity;
+      }
 
-    request.media.contentUrl = request.media.contentId
-    let metadata = new cast.framework.messages.GenericMediaMetadata();
-    metadata.title = 'title'
-    metadata.subtitle = ' the subtitle'
-    request.media.metadata = metadata;
+      request.media.contentUrl = request.media.contentId
+
+      // logger.info('request.media.metadata', request.media.metadata);
+
+      let metadata = new cast.framework.messages.GenericMediaMetadata();
+      metadata.title = request.media && request.media.metadata && request.media.metadatatitle || 'no title'
+      metadata.subtitle = request.media && request.media.metadata && request.media.metadata.subtitle || 'no subtitle'
+      request.media.metadata = metadata;
+
+      logger.info('Intercepting LOAD request RESOLVE', request)
+      resolve(request);
+    })
 
     // return new Promise((resolve, reject) => {
     //   // Fetch repository metadata
