@@ -11,6 +11,18 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
+const logger = {
+  info: (message, extra = {}) => {
+    document.getElementById('logs').innerHTML = 
+      document.getElementById('logs').innerHTML + 
+      '<div>' +
+        '<div>' + message + '</div>' + 
+        '<div>' + JSON.stringify(extra) + '</div>' +
+      '</div>';
+  }
+}
+logger.info('INIT')
+
 const context = cast.framework.CastReceiverContext.getInstance();
 const playerManager = context.getPlayerManager();
 const options = new cast.framework.CastReceiverOptions();
