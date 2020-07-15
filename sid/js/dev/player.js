@@ -67,6 +67,8 @@ playerManager.addEventListener(
 playerManager.setMessageInterceptor(
   cast.framework.messages.MessageType.LOAD,
   request => {
+    logger.info('REQUEST', request)
+    
     if (request.media && request.media.customData) {
       if (request.media.customData.adTagUrl) {
         if (request.media.customData.currentTime) {
@@ -114,6 +116,25 @@ playerManager.setMessageInterceptor(
         });
       }
     }
+
+
+
+
+    if (request.media && request.media.entity) {
+      request.media.contentId = request.media.entity;
+    }
+
+    request.media.contentUrl = request.media.contentId
+
+    // logger.info('request.media.metadata', request.media.metadata);
+
+    let metadata = new cast.framework.messages.GenericMediaMetadata();
+    metadata.title = request.media && request.media.metadata && request.media.metadatatitle || 'no title'
+    metadata.subtitle = request.media && request.media.metadata && request.media.metadata.subtitle || 'no subtitle'
+    request.media.metadata = metadata;
+
+    logger.info('Intercepting LOAD request RESOLVE', request)
+
     return request;
   }
 );
