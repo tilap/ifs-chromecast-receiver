@@ -3,3 +3,6 @@ help:
 
 deploy-sample: ## Deploy sample dir on server
 	scp -r ./sample/* webteam@download01.ifeelsmart.net:/srv/gcastreceiver/
+
+deploy-sid: ## Deploy sid app
+	scp -r ./sid/* webteam@download01.ifeelsmart.net:/srv/gcastreceiver/
