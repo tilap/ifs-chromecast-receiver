@@ -13,8 +13,6 @@ logger.info('INIT')
 const context = cast.framework.CastReceiverContext.getInstance();
 const playerManager = context.getPlayerManager();
 
-//Media Sample API Values
-const SAMPLE_URL = "https://storage.googleapis.com/cpe-sample-media/content.json";
 const StreamType = {
   DASH: 'application/dash+xml',
   HLS: 'application/x-mpegurl'
@@ -42,43 +40,33 @@ castDebugLogger.loggerLevelByTags = {
     LOG_TAG: cast.framework.LoggerLevel.DEBUG,
 };
 
-function makeRequest (method, url) {
-  return new Promise(function (resolve, reject) {
-    let xhr = new XMLHttpRequest();
-    xhr.open(method, url);
-    xhr.onload = function () {
-      if (this.status >= 200 && this.status < 300) {
-        resolve(JSON.parse(xhr.response));
-      } else {
-        reject({
-          status: this.status,
-          statusText: xhr.statusText
-        });
-      }
-    };
-    xhr.onerror = function () {
-      reject({
-        status: this.status,
-        statusText: xhr.statusText
-      });
-    };
-    xhr.send();
-  });
-}
+const playbackConfig = new cast.framework.PlaybackConfig();
+playbackConfig.protectionSystem = cast.framework.ContentProtection.WIDEVINE;
+playbackConfig.licenseUrl = 'https://drm-widevine-licensing.axtest.net/AcquireLicense'
+
+logger.info('widevine', cast.framework.ContentProtection.WIDEVINE)
+
+playbackConfig.licenseRequestHandler = requestInfo => {
+  logger.info('requestInfo')
+  requestInfo.withCredentials
+  requestInfo.headers = {
+    "X-AxDRM-Message": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ2ZXJzaW9uIjoxLCJjb21fa2V5X2lkIjoiYjMzNjRlYjUtNTFmNi00YWUzLThjOTgtMzNjZWQ1ZTMxYzc4IiwibWVzc2FnZSI6eyJ0eXBlIjoiZW50aXRsZW1lbnRfbWVzc2FnZSIsImZpcnN0X3BsYXlfZXhwaXJhdGlvbiI6NjAsInBsYXlyZWFkeSI6eyJyZWFsX3RpbWVfZXhwaXJhdGlvbiI6dHJ1ZX0sImtleXMiOlt7ImlkIjoiOWViNDA1MGQtZTQ0Yi00ODAyLTkzMmUtMjdkNzUwODNlMjY2IiwiZW5jcnlwdGVkX2tleSI6ImxLM09qSExZVzI0Y3Iya3RSNzRmbnc9PSJ9XX19.FAbIiPxX8BHi9RwfzD7Yn-wugU19ghrkBFKsaCPrZmU"
+  }
+};
 
 playerManager.setMessageInterceptor(
   cast.framework.messages.MessageType.LOAD,
   request => {
     castDebugLogger.info(LOG_TAG, 'Intercepting LOAD request');
-    logger.info('Intercepting LOAD request', request)
+    logger.info('Intercepting LOAD request')
 
-    return new Promise((resolve, reject) => {
-      // Map contentId to entity
-      if (request.media && request.media.entity) {
-        request.media.contentId = request.media.entity;
-      }
+    return new Promise((resolve, reject) => {      
+      logger.info('licenseUrl', request.media.customData.licenseUrl)
+      logger.info('src', request.media.contentId)
 
-      request.media.contentUrl = request.media.contentId
+      
+      // request.media.contentUrl = request.media.contentId
+      request.media.contentUrl = 'https://media.axprod.net/TestVectors/v7-MultiDRM-SingleKey/Manifest_1080p.mpd'
 
       // logger.info('request.media.metadata', request.media.metadata);
 
@@ -87,96 +75,30 @@ playerManager.setMessageInterceptor(
       metadata.subtitle = request.media && request.media.metadata && request.media.metadata.subtitle || 'no subtitle'
       request.media.metadata = metadata;
 
-      logger.info('Intercepting LOAD request RESOLVE', request)
+      logger.info('Intercepting LOAD request RESOLVE')
       resolve(request);
     })
-
-    // return new Promise((resolve, reject) => {
-    //   // Fetch repository metadata
-    //   makeRequest('GET', SAMPLE_URL)
-    //     .then(function (data) {
-    //       // Obtain resources by contentId from downloaded repository metadata.
-    //       let item = data[request.media.contentId];
-    //       if(!item) {
-    //         // Content could not be found in repository
-    //         castDebugLogger.error(LOG_TAG, 'Content not found');
-    //         reject();
-    //       } else {
-    //         // Adjusting request to make requested content playable
-    //         request.media.contentType = TEST_STREAM_TYPE;
-
-    //         // Configure player to parse DASH content
-    //         if(TEST_STREAM_TYPE == StreamType.DASH) {
-    //           request.media.contentUrl = item.stream.dash;
-    //         }
-
-    //         // Configure player to parse HLS content
-    //         else if(TEST_STREAM_TYPE == StreamType.HLS) {
-    //           request.media.contentUrl = item.stream.hls
-    //           request.media.hlsSegmentFormat = cast.framework.messages.HlsSegmentFormat.FMP4;
-    //           request.media.hlsVideoSegmentFormat = cast.framework.messages.HlsVideoSegmentFormat.FMP4;
-    //         }
-            
-    //         castDebugLogger.warn(LOG_TAG, 'Playable URL:', request.media.contentUrl);
-            
-    //         // Add metadata
-    //         let metadata = new cast.framework.messages.GenericMediaMetadata();
-    //         metadata.title = item.title;
-    //         metadata.subtitle = item.author;
-
-    //         request.media.metadata = metadata;
-
-    //         // Resolve request
-    //         resolve(request);
-    //       }
-    //   });
-    // });
   });
 
-// Optimizing for smart displays
-const touchControls = cast.framework.ui.Controls.getInstance();
-const playerData = new cast.framework.ui.PlayerData();
-const playerDataBinder = new cast.framework.ui.PlayerDataBinder(playerData);
+  context.start({playbackConfig});
 
-let browseItems = getBrowseItems();
+  playerManager.setMediaPlaybackInfoHandler((loadRequest, playbackConfig) => {
+    return new Promise((resolve) => {
+      logger.info('playbackConfig')
+      logger.info('loadRequest')
+    
+      playbackConfig.protectionSystem = cast.framework.ContentProtection.WIDEVINE;
+      // playbackConfig.licenseUrl = loadRequest.media.customData.licenseUrl;
+      resolve(playbackConfig)
+    })
+  });
+  
+  
 
-function getBrowseItems() {
-  let browseItems = [];
-  makeRequest('GET', SAMPLE_URL)
-  .then(function (data) {
-    for (let key in data) {
-      let item = new cast.framework.ui.BrowseItem();
-      item.entity = key;
-      item.title = data[key].title;
-      item.subtitle = data[key].description;
-      item.image = new cast.framework.messages.Image(data[key].poster);
-      item.imageType = cast.framework.ui.BrowseImageType.MOVIE;
-      browseItems.push(item);
+  playerManager.addEventListener(
+    cast.framework.events.EventType.ERROR,
+    data => {
+      logger.info('Error', data)
     }
-  });
-  return browseItems;
-}
+  );
 
-let browseContent = new cast.framework.ui.BrowseContent();
-browseContent.title = 'Up Next';
-browseContent.items = browseItems;
-browseContent.targetAspectRatio =
-  cast.framework.ui.BrowseImageAspectRatio.LANDSCAPE_16_TO_9;
-
-playerDataBinder.addEventListener(
-  cast.framework.ui.PlayerDataEventType.MEDIA_CHANGED,
-  (e) => {
-    if (!e.value) return;
-
-    // Media browse
-    touchControls.setBrowseContent(browseContent);
-
-    // Clear default buttons and re-assign
-    touchControls.clearDefaultSlotAssignments();
-    touchControls.assignButton(
-      cast.framework.ui.ControlsSlot.SLOT_PRIMARY_1,
-      cast.framework.ui.ControlsButton.SEEK_BACKWARD_30
-    );
-  });
-
-context.start();
