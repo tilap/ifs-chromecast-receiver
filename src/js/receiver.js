@@ -8,7 +8,7 @@ const logger = {
       '</div>';
   }
 }
-logger.info('INIT')
+logger.info('Chromecast receiver init')
 
 const context = cast.framework.CastReceiverContext.getInstance();
 const playerManager = context.getPlayerManager();
@@ -64,12 +64,13 @@ playbackConfig.licenseRequestHandler = requestInfo => {
 playerManager.setMessageInterceptor(
   cast.framework.messages.MessageType.LOAD,
   request => {
-    castDebugLogger.info(LOG_TAG, 'Intercepting LOAD request');
-    logger.info('Intercepting LOAD request')
+    castDebugLogger.info(LOG_TAG, 'Intercepting load request');
+    logger.info('Intercepting load request')
 
     return new Promise((resolve, reject) => {      
       logger.info('licenseUrl', request.media.customData.licenseUrl)
       logger.info('src', request.media.contentId)
+      logger.info('media', request)
 
       playerManager.getPlaybackConfig().licenseUrl = request.media.customData.licenseUrl
       
@@ -78,8 +79,10 @@ playerManager.setMessageInterceptor(
       // logger.info('request.media.metadata', request.media.metadata);
 
       let metadata = new cast.framework.messages.GenericMediaMetadata();
-      metadata.title = request.media && request.media.metadata && request.media.metadatatitle || 'no title'
-      metadata.subtitle = request.media && request.media.metadata && request.media.metadata.subtitle || 'no subtitle'
+      metadata.title = request.media && request.media.metadata && request.media.metadata.title || 'no title'
+      metadata.images = request.media && request.media.metadata && request.media.metadata.images || []
+      
+      // metadata.subtitle = request.media && request.media.metadata && request.media.metadata.subtitle || 'no subtitle'
       request.media.metadata = metadata;
 
       logger.info('Intercepting LOAD request RESOLVE')
