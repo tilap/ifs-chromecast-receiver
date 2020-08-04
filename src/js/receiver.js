@@ -1,47 +1,6 @@
-const logger = {
-  info: (message, extra = {}) => {
-    document.getElementById('logs').innerHTML = 
-      document.getElementById('logs').innerHTML + 
-      '<div>' +
-        '<div>' + message + '</div>' + 
-        '<div>' + JSON.stringify(extra) + '</div>' +
-      '</div>';
-  }
-}
-logger.info('Chromecast receiver init')
-
-const context = cast.framework.CastReceiverContext.getInstance();
-const playerManager = context.getPlayerManager();
-
-const StreamType = {
-  DASH: 'application/dash+xml',
-  HLS: 'application/x-mpegurl'
-}
-const TEST_STREAM_TYPE = StreamType.DASH
-
-// Debug Logger
-const castDebugLogger = cast.debug.CastDebugLogger.getInstance();
-const LOG_TAG = 'MyAPP.LOG';
-
-// Enable debug logger and show a 'DEBUG MODE' overlay at top left corner.
-castDebugLogger.setEnabled(true);
-
-// Show debug overlay
-// castDebugLogger.showDebugLogs(true);
-
-// Set verbosity level for Core events.
-castDebugLogger.loggerLevelByEvents = {
-  'cast.framework.events.category.CORE': cast.framework.LoggerLevel.INFO,
-  'cast.framework.events.EventType.MEDIA_STATUS': cast.framework.LoggerLevel.DEBUG
-}
-
-// Set verbosity level for custom tags.
-castDebugLogger.loggerLevelByTags = {
-    LOG_TAG: cast.framework.LoggerLevel.DEBUG,
-};
-
-const playbackConfig = new cast.framework.PlaybackConfig();
-playbackConfig.protectionSystem = cast.framework.ContentProtection.WIDEVINE;
+// ---------------------------------------------------------------
+// For debugging purpose if you need :)
+// ---------------------------------------------------------------
 
 // playbackConfig.licenseUrl = 'https://drm-widevine-licensing.axtest.net/AcquireLicense'
 // playbackConfig.licenseUrl = 'http://sno.partner.co.il/WV/Proxy/DRM?DeviceUID=&RootStatus=false&DRMLevel=3&Roaming=false&AssetId=71b3aeb4-c7a0-4596-9a34-2b43d6aa1faf&RequestType=0'
@@ -56,8 +15,80 @@ playbackConfig.protectionSystem = cast.framework.ContentProtection.WIDEVINE;
 // playbackConfig.licenseUrl = 'http://10.0.2.158:3030/http://sno.partner.co.il/WV/Proxy/DRM?DeviceUID=&RootStatus=false&DRMLevel=3&Roaming=false&AssetId=3b9358d9-a329-4cd8-ba0e-e7b89582110d&RequestType=0'
 
 
+// ---------------------------------------------------------------
+// Utils
+// ---------------------------------------------------------------
+
+let loggerMessages = [];
+const logger = {
+  info: (message, extra = null) => {
+    loggerMessages.push({ message, extra });
+    loggerMessages = loggerMessages.slice(Math.max(loggerMessages.length - 8, 0))
+
+    document.getElementById('logs').innerHTML = 
+    loggerMessages.map(({ message, extra }) => {
+      const infos = extra ? '<div>' + JSON.stringify(extra) + '</div>' : '';
+      return (
+        '<div>' +
+          '<div>👉 ' + message + '</div>' + infos +
+        '</div>'
+      );
+    }).join('');
+  }
+}
+
+// ---------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------
+const MESSAGE_CHANNEL = 'urn:x-cast:com.reactnative.googlecast.voltmobile'
+const StreamType = {
+  DASH: 'application/dash+xml',
+  HLS: 'application/x-mpegurl'
+}
+const TEST_STREAM_TYPE = StreamType.DASH
+
+// ---------------------------------------------------------------
+// Init
+// ---------------------------------------------------------------
+
+logger.info('Chromecast receiver init')
+
+// Debug Logger
+const castDebugLogger = cast.debug.CastDebugLogger.getInstance();
+const LOG_TAG = 'MyAPP.LOG';
+// Enable debug logger and show a 'DEBUG MODE' overlay at top left corner.
+castDebugLogger.setEnabled(true);
+// Show debug overlay
+// castDebugLogger.showDebugLogs(true);
+
+// Set verbosity level for Core events.
+castDebugLogger.loggerLevelByEvents = {
+  'cast.framework.events.category.CORE': cast.framework.LoggerLevel.INFO,
+  'cast.framework.events.EventType.MEDIA_STATUS': cast.framework.LoggerLevel.DEBUG
+}
+
+// Set verbosity level for custom tags.
+castDebugLogger.loggerLevelByTags = {
+    LOG_TAG: cast.framework.LoggerLevel.DEBUG,
+};
+
+// ---------------------------------------------------------------
+// Player
+// ---------------------------------------------------------------
+const context = cast.framework.CastReceiverContext.getInstance();
+
+const playerManager = context.getPlayerManager();
+playerManager.addEventListener(
+  cast.framework.events.EventType.ERROR,
+  data => {
+    logger.info('Error', data)
+  }
+);
+
+const playbackConfig = new cast.framework.PlaybackConfig();
+playbackConfig.protectionSystem = cast.framework.ContentProtection.WIDEVINE;
+
 playbackConfig.licenseRequestHandler = requestInfo => {
-  logger.info('requestInfo')
   requestInfo.withCredentials = false
 };
 
@@ -70,32 +101,20 @@ playerManager.setMessageInterceptor(
     return new Promise((resolve, reject) => {      
       logger.info('licenseUrl', request.media.customData.licenseUrl)
       logger.info('src', request.media.contentId)
-      logger.info('media', request)
 
       playerManager.getPlaybackConfig().licenseUrl = request.media.customData.licenseUrl
       
       request.media.contentUrl = request.media.contentId
      
-      // logger.info('request.media.metadata', request.media.metadata);
-
       let metadata = new cast.framework.messages.GenericMediaMetadata();
       metadata.title = request.media && request.media.metadata && request.media.metadata.title || 'no title'
       metadata.images = request.media && request.media.metadata && request.media.metadata.images || []
-      
-      // metadata.subtitle = request.media && request.media.metadata && request.media.metadata.subtitle || 'no subtitle'
       request.media.metadata = metadata;
 
       logger.info('Intercepting LOAD request RESOLVE')
       resolve(request);
     })
-  });
+  }
+);
 
-  context.start({ playbackConfig });
-
-  playerManager.addEventListener(
-    cast.framework.events.EventType.ERROR,
-    data => {
-      logger.info('Error', data)
-    }
-  );
-
+context.start({ playbackConfig });
