@@ -129,7 +129,7 @@ let subscriber = null; // We cannot have many subscriber at once
 
 const sendMediaInfoToSubscriber = () => {
   if (!subscriber) {
-    logger.info('sendMediaInfoToSubscriber cancelled (disabled)')
+    logger.info('sendMediaInfoToSubscriber cancelled (no user connected)')
     return false;
   }
 
@@ -138,7 +138,7 @@ const sendMediaInfoToSubscriber = () => {
     data: playerManager.getMediaInformation()
   }
   context.sendCustomMessage(MESSAGE_CHANNEL, subscriber, payload);
-  logger.info('sendMediaInfoToSubscriber', payload)
+  logger.info('sendMediaInfoToSubscriber with data', { subscriber })
   return true;
 }
 
@@ -183,12 +183,11 @@ context.addCustomMessageListener(MESSAGE_CHANNEL, ({ data, senderId }) => {
   const { type = '' } = data;
 
   switch (type) {
-    // case 'SUBSCRIBE': {
-    //   subscriber = senderId;
-    //   logger.info('Subscription registered', { senderId })
-    //   sendMediaInfoToSubscriber();
-    //   break;
-    // }
+    case 'GET_CURRENT_MEDIA': {
+      logger.info('Handle GET_CURRENT_MEDIA')
+      sendMediaInfoToSubscriber(senderId);
+      break;
+    }
     default:
       logger.info('Message not handled', { data, senderId, type })
   }
