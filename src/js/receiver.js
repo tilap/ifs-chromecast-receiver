@@ -28,9 +28,10 @@ const logger = {
     document.getElementById('logs').innerHTML = 
     loggerMessages.map(({ message, extra }) => {
       const infos = extra ? '<div>' + JSON.stringify(extra) + '</div>' : '';
+      const now = new Date();
       return (
         '<div>' +
-          '<div>👉 ' + message + '</div>' + infos +
+          '<div> /::\ [' + now.getHours() + ':' + now.getMinutes() + ':' + now.getSeconds() + '] 👉 ' + message + '</div>' + infos +
         '</div>'
       );
     }).join('');
@@ -46,6 +47,11 @@ const StreamType = {
   HLS: 'application/x-mpegurl'
 }
 const TEST_STREAM_TYPE = StreamType.DASH
+
+// ---------------------------------------------------------------
+// Local store
+// ---------------------------------------------------------------
+let store = {};
 
 // ---------------------------------------------------------------
 // Init
@@ -98,7 +104,7 @@ playerManager.setMessageInterceptor(
     castDebugLogger.info(LOG_TAG, 'Intercepting load request');
     logger.info('Intercepting load request')
 
-    return new Promise((resolve, reject) => {      
+    return new Promise((resolve) => {      
       logger.info('licenseUrl', request.media.customData.licenseUrl)
       logger.info('src', request.media.contentId)
 
@@ -111,10 +117,81 @@ playerManager.setMessageInterceptor(
       metadata.images = request.media && request.media.metadata && request.media.metadata.images || []
       request.media.metadata = metadata;
 
-      logger.info('Intercepting LOAD request RESOLVE')
+      logger.info('Intercepting LOAD request done')
       resolve(request);
     })
   }
 );
+
+
+
+let subscriber = null; // We cannot have many subscriber at once
+
+const sendMediaInfoToSubscriber = () => {
+  if (!subscriber) {
+    logger.info('sendMediaInfoToSubscriber cancelled (disabled)')
+    return false;
+  }
+
+  const payload = { 
+    type: 'CURRENT_MEDIA',
+    data: playerManager.getMediaInformation()
+  }
+  context.sendCustomMessage(MESSAGE_CHANNEL, subscriber, payload);
+  logger.info('sendMediaInfoToSubscriber', payload)
+  return true;
+}
+
+playerManager.addEventListener(
+  cast.framework.events.EventType.PAUSE,
+  () => sendMediaInfoToSubscriber()
+);
+
+playerManager.addEventListener(
+  cast.framework.events.EventType.PLAY,
+  () => sendMediaInfoToSubscriber()
+);
+
+playerManager.addEventListener(
+  cast.framework.events.EventType.MEDIA_FINISHED,
+  () => sendMediaInfoToSubscriber()
+);
+
+context.addEventListener(
+  cast.framework.system.EventType.SENDER_CONNECTED,
+  // type, target, g, defaultPrevented, data, senderId, userAgent
+  ({ senderId }) => {
+    logger.info('[chromecast] Sender connected', senderId);
+    subscriber = senderId;
+    sendMediaInfoToSubscriber();
+  }
+)
+
+context.addEventListener(
+  cast.framework.system.EventType.SENDER_DISCONNECTED,
+  () => {
+    subscriber = null;
+  }
+)
+
+// To handle custom messages
+// Was used to sync media status but found better way based on events.
+// I let it there for future use
+context.addCustomMessageListener(MESSAGE_CHANNEL, ({ data, senderId }) => {
+  logger.info('received message', data)
+
+  const { type = '' } = data;
+
+  switch (type) {
+    // case 'SUBSCRIBE': {
+    //   subscriber = senderId;
+    //   logger.info('Subscription registered', { senderId })
+    //   sendMediaInfoToSubscriber();
+    //   break;
+    // }
+    default:
+      logger.info('Message not handled', { data, senderId, type })
+  }
+})
 
 context.start({ playbackConfig });
