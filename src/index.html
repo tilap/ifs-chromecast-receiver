@@ -6,12 +6,17 @@
     <script src="//www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
     <!-- Cast Debug Logger -->
     <script src="//www.gstatic.com/cast/sdk/libs/devtools/debug_layer/caf_receiver_logger.js"></script>
+
+    <!-- Disable cache - dev only-->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
   </head>
 
   <body>
     <div 
       id="logs"
-      style="position: absolute; z-index: 1000; top: 20px; right: 40px; width: 600px; max-width: 90vw; background: rgba(0,0,0,.6); color: #fff; border: 1px solid rgba(255,255,255,.5);; padding: 5px; padding: 5px; font-size: 10px"
+      style="position: absolute; z-index: 1000; top: 20px; right: 40px; max-width: 800px; background: rgba(0,0,0,.6); color: #fff; border: 1px solid rgba(255,0,0,.5);; padding: 5px; padding: 5px; font-size: 10px"
     ></div>
     <cast-media-player></cast-media-player>
     <footer>
