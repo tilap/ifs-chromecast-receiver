@@ -31,7 +31,7 @@ const logger = {
       const now = new Date();
       return (
         '<div>' +
-          '<div> /::\ [' + now.getHours() + ':' + now.getMinutes() + ':' + now.getSeconds() + '] 👉 ' + message + '</div>' + infos +
+          '<div>[' + now.getHours() + ':' + now.getMinutes() + ':' + now.getSeconds() + '] 👉 ' + message + '</div>' + infos +
         '</div>'
       );
     }).join('');
@@ -125,10 +125,10 @@ playerManager.setMessageInterceptor(
 
 
 
-let subscriber = null; // We cannot have many subscriber at once
+const subscribers = new Map();
 
 const sendMediaInfoToSubscriber = () => {
-  if (!subscriber) {
+  if (subscribers.size === 0) {
     logger.info('sendMediaInfoToSubscriber cancelled (no user connected)')
     return false;
   }
@@ -137,8 +137,11 @@ const sendMediaInfoToSubscriber = () => {
     type: 'CURRENT_MEDIA',
     data: playerManager.getMediaInformation()
   }
-  context.sendCustomMessage(MESSAGE_CHANNEL, subscriber, payload);
-  logger.info('sendMediaInfoToSubscriber with data', { subscriber })
+
+  Array.from(subscribers.keys()).forEach((subscribers) => {
+    context.sendCustomMessage(MESSAGE_CHANNEL, subscriber, payload);
+    logger.info('sendMediaInfoToSubscriber with data', { subscriber })
+  })
   return true;
 }
 
@@ -162,21 +165,19 @@ context.addEventListener(
   // type, target, g, defaultPrevented, data, senderId, userAgent
   ({ senderId }) => {
     logger.info('[chromecast] Sender connected', senderId);
-    subscriber = senderId;
+    subscribers.set(senderId, Date.now());
     sendMediaInfoToSubscriber();
   }
 )
 
 context.addEventListener(
   cast.framework.system.EventType.SENDER_DISCONNECTED,
-  () => {
-    subscriber = null;
+  ({ senderId }) => {
+    logger.info('remove senderId', senderId)
+    subscribers.delete(senderId);
   }
 )
 
-// To handle custom messages
-// Was used to sync media status but found better way based on events.
-// I let it there for future use
 context.addCustomMessageListener(MESSAGE_CHANNEL, ({ data, senderId }) => {
   logger.info('received message', data)
 
