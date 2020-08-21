@@ -19,8 +19,23 @@
     "cross-env": "^7.0.2",
     "deepmerge": "^4.2.2",
     "html-webpack-plugin": "^4.3.0",
+    "husky": "^4.2.5",
     "webpack": "^4.44.1",
     "webpack-cli": "^3.3.12",
     "webpack-dev-server": "^3.11.0"
+  },
+  "dependencies": {
+    "@commitlint/cli": "^9.1.2",
+    "@ifs/commitlint-config": "^0.0.1"
+  },
+  "commitlint": {
+    "extends": [
+      "@ifs/commitlint-config"
+    ]
+  },
+  "husky": {
+    "hooks": {
+      "commit-msg": "commitlint -E HUSKY_GIT_PARAMS"
+    }
   }
 }
