@@ -2,7 +2,7 @@
 
 const MESSAGE_CHANNEL = 'urn:x-cast:com.reactnative.googlecast.voltmobile'
 
-export default ({ logger }) => {
+const initReceiver = ({ logger }) => {
 
 
   // ---------------------------------------------------------------
@@ -121,3 +121,5 @@ export default ({ logger }) => {
 
   context.start({ playbackConfig });
 }
+
+export default initReceiver;

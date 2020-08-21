@@ -1,5 +1,5 @@
 import logger, { initLogger } from './logger'
-import initReceiver from './receiver';
+import initReceiver from './initReceiver';
 import enableCastDebugLogger from './enableCastDebugLogger'
 
 initLogger();
