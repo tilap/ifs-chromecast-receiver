@@ -1,24 +1,32 @@
-# Cast server
+# Cast receiver
 
-IFS internal code to quickly work on cast receiver. This project will probably be upgraded/replaced with a real react app later.
+## Install
 
-## Currently
+```sh
+git clone ...
+yarn install
+```
 
-The code in this repo is just a basic html/js rsync with internal development server on https://castrev.ifeelsmart.net/
+## Usage
 
-To make it easy to work with it:
+## Development
 
-- the code can be deployed in many dist forlder
-- each folder is linked to a chromecast app, so developpers can work in parallel
-- makefile make it easy (see below)
+Start the webpack in dev mode with js hot reload. If change is done in html, reload manually:
 
-## Deploy
+```sh
+yarn run dev:partner
+```
 
-Makefile bring code push on the good server location. Type make help or read below.
+## Build & deploy
 
-| Command                   | App id   | url                                           |
-|---------------------------|----------|-----------------------------------------------|
-| `make deploy-partner`     | 898547F7 | https://castrev.ifeelsmart.net/dev-partner/   |
-| `make deploy-jasmine`     | 33503A09 | https://castrev.ifeelsmart.net/dev-jasmine/   |
-| `make deploy-raiponce`    | B9F72D21 | https://castrev.ifeelsmart.net/dev-raiponce/  |
-| `make deploy-qa-partner`  | B0F0E127 | https://castrev.ifeelsmart.net/qa-partner/    |
+Build output to /dist.
+
+When building, you have to choose a client (partner for example). The /dist folder will contain the client specific output (we dont output every client at once).
+
+```sh
+yarn run build:partner
+```
+
+The output bundle is the one to distribute to client.
+
+For dev purpose, you can deploy on IFeelSmart server with [Makefile](./docs/Deploy-at-IFS.md)
