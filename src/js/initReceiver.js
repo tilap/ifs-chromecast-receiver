@@ -3,7 +3,12 @@
 const MESSAGE_CHANNEL = 'urn:x-cast:com.reactnative.googlecast.voltmobile'
 
 const initReceiver = ({ logger }) => {
-
+  // ---------------------------------------------------------------
+  // Local store
+  // ---------------------------------------------------------------
+  const store = {
+    isLiveNow: false,
+  };
 
   // ---------------------------------------------------------------
   // Player
@@ -37,6 +42,11 @@ const initReceiver = ({ logger }) => {
 
         playerManager.getPlaybackConfig().licenseUrl = request.media.customData.licenseUrl
 
+        store.isLiveNow = request.media.customData.isLiveNow
+        if(store.isLiveNow) {
+          request.media.streamType = cast.framework.messages.StreamType.LIVE;
+        }
+
         request.media.contentUrl = request.media.contentId
 
         let metadata = new cast.framework.messages.GenericMediaMetadata();
@@ -63,6 +73,11 @@ const initReceiver = ({ logger }) => {
       data: playerManager.getMediaInformation()
     }
 
+    if(store.isLiveNow) {
+      const liveSeekableRange = playerManager.getLiveSeekableRange()
+      payload.data.duration = liveSeekableRange.end - liveSeekableRange.start
+    }
+
     Array.from(subscribers.keys()).forEach((subscribers) => {
       context.sendCustomMessage(MESSAGE_CHANNEL, subscriber, payload);
       logger.info('sendMediaInfoToSubscriber with data', { subscriber })
@@ -82,6 +97,11 @@ const initReceiver = ({ logger }) => {
 
   playerManager.addEventListener(
     cast.framework.events.EventType.MEDIA_FINISHED,
+    () => sendMediaInfoToSubscriber()
+  );
+
+  playerManager.addEventListener(
+    cast.framework.events.EventType.PLAYER_LOAD_COMPLETE,
     () => sendMediaInfoToSubscriber()
   );
 
