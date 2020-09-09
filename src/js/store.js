@@ -21,6 +21,8 @@ let store = {
     // next metadata content (only applicable for liveNow streams)
     nextProgram: null,
 
+    // The current receiver context
+    context: null,
     // controls chromecast player
     playerManager: null,
 }
