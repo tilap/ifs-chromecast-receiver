@@ -26,7 +26,10 @@
   },
   "dependencies": {
     "@commitlint/cli": "^9.1.2",
-    "@ifs/commitlint-config": "^0.0.1"
+    "@ifs/commitlint-config": "^0.0.1",
+    "lodash.throttle": "4.1.1",
+    "rxjs": "6.3.3",
+    "volt-api": "git+https://git.ifeelsmart.net/scm/volt/api.git#v2.33.0"
   },
   "commitlint": {
     "extends": [

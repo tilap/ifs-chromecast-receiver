@@ -1,145 +1,246 @@
+import { Constants } from 'client-api'
+import { initApi, getPlaybackUrl, getCurrentContent } from './api'
+import { store, setStore } from './store'
+
+import * as tracking from './tracking'
+
 /* global cast */
 
 const MESSAGE_CHANNEL = 'urn:x-cast:com.reactnative.googlecast.voltmobile'
 
 const initReceiver = ({ logger }) => {
-  // ---------------------------------------------------------------
-  // Local store
-  // ---------------------------------------------------------------
-  const store = {
-    isLiveNow: false,
-  };
+    // ---------------------------------------------------------------
+    // Player
+    // ---------------------------------------------------------------
+    const context = cast.framework.CastReceiverContext.getInstance()
 
-  // ---------------------------------------------------------------
-  // Player
-  // ---------------------------------------------------------------
-  const context = cast.framework.CastReceiverContext.getInstance();
+    const playerManager = context.getPlayerManager()
 
-  const playerManager = context.getPlayerManager();
-  playerManager.addEventListener(
-    cast.framework.events.EventType.ERROR,
-    data => {
-      logger.info('Error', data)
+    setStore({
+        playerManager,
+    })
+
+    playerManager.addEventListener(cast.framework.events.EventType.ERROR, data => {
+        logger.info('Error', data)
+    })
+
+    const playbackConfig = new cast.framework.PlaybackConfig()
+    playbackConfig.protectionSystem = cast.framework.ContentProtection.WIDEVINE
+
+    playbackConfig.licenseRequestHandler = requestInfo => {
+        requestInfo.withCredentials = false
     }
-  );
 
-  const playbackConfig = new cast.framework.PlaybackConfig();
-  playbackConfig.protectionSystem = cast.framework.ContentProtection.WIDEVINE;
+    playerManager.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, request => {
+        // castDebugLogger.info(LOG_TAG, 'Intercepting load request');
+        logger.info('Intercepting load request')
 
-  playbackConfig.licenseRequestHandler = requestInfo => {
-    requestInfo.withCredentials = false
-  };
+        return new Promise(resolve => {
+            const { auth, config, ...customData } = request.media.customData
 
-  playerManager.setMessageInterceptor(
-    cast.framework.messages.MessageType.LOAD,
-    request => {
-      castDebugLogger.info(LOG_TAG, 'Intercepting load request');
-      logger.info('Intercepting load request')
+            setStore({ ...customData, mediaId: request.media.contentId })
 
-      return new Promise((resolve) => {
-        logger.info('licenseUrl', request.media.customData.licenseUrl)
-        logger.info('src', request.media.contentId)
+            initApi({
+                config,
+                auth,
+            })
+                .then(() => getCurrentContent())
+                .then(({ content, nextProgram }) => {
+                    if (!content) {
+                        throw new Error('unknow content')
+                    }
 
-        playerManager.getPlaybackConfig().licenseUrl = request.media.customData.licenseUrl
+                    setStore({
+                        content,
+                        nextProgram,
+                    })
 
-        store.isLiveNow = request.media.customData.isLiveNow
-        if(store.isLiveNow) {
-          request.media.streamType = cast.framework.messages.StreamType.LIVE;
+                    getPlaybackUrl().then(
+                        result => {
+                            // DRM
+                            playerManager.getPlaybackConfig().licenseUrl = result.licenseUrl
+
+                            setStore({
+                                sessionId: result.sessionId,
+                            })
+
+                            if (store.playbackType === Constants.playbackType.liveNow) {
+                                request.media.streamType = cast.framework.messages.StreamType.LIVE
+                            }
+
+                            request.media.contentUrl = result.url
+
+                            // set to true when playback starts
+                            setStore({
+                                loaded: false,
+                            })
+
+                            logger.info('Intercepting LOAD request done')
+                            resolve(request)
+                        },
+                        err => {
+                            logger.info('((( ERROR )))', err)
+                        },
+                    )
+                })
+        })
+    })
+
+    const subscribers = new Map()
+
+    const sendMediaInfoToSubscriber = () => {
+        if (subscribers.size === 0) {
+            logger.info('sendMediaInfoToSubscriber cancelled (no user connected)')
+            return false
         }
 
-        request.media.contentUrl = request.media.contentId
+        const mediaInfo = playerManager.getMediaInformation()
 
-        let metadata = new cast.framework.messages.GenericMediaMetadata();
-        metadata.title = request.media && request.media.metadata && request.media.metadata.title || 'no title'
-        metadata.images = request.media && request.media.metadata && request.media.metadata.images || []
-        request.media.metadata = metadata;
+        if (store.playbackType === Constants.playbackType.liveNow) {
+            const liveSeekableRange = playerManager.getLiveSeekableRange()
+            mediaInfo.duration = liveSeekableRange.end - liveSeekableRange.start
+        }
 
-        logger.info('Intercepting LOAD request done')
-        resolve(request);
-      })
+        const {
+            customData: {
+                contentType,
+                playbackType,
+                mediaId,
+                isTrailer,
+                isRollingBuffer,
+                isStartOver,
+              },
+              tracks,
+        } = mediaInfo
+
+        const payload = {
+            type: 'CURRENT_MEDIA',
+            data: {
+                duration: mediaInfo.duration,
+                contentType,
+                playbackType,
+                contentId: store.content ? store.content.id : undefined,
+                mediaId,
+                isTrailer,
+                isRollingBuffer,
+                isStartOver,
+                tracks,
+            },
+        }
+
+        Array.from(subscribers.keys()).forEach(subscriber => {
+            context.sendCustomMessage(MESSAGE_CHANNEL, subscriber, payload)
+            logger.info('sendMediaInfoToSubscriber with data', { subscriber })
+        })
+
+        return true
     }
-  );
 
-  const subscribers = new Map();
-
-  const sendMediaInfoToSubscriber = () => {
-    if (subscribers.size === 0) {
-      logger.info('sendMediaInfoToSubscriber cancelled (no user connected)')
-      return false;
-    }
-
-    const payload = {
-      type: 'CURRENT_MEDIA',
-      data: playerManager.getMediaInformation()
-    }
-
-    if(store.isLiveNow) {
-      const liveSeekableRange = playerManager.getLiveSeekableRange()
-      payload.data.duration = liveSeekableRange.end - liveSeekableRange.start
-    }
-
-    Array.from(subscribers.keys()).forEach((subscribers) => {
-      context.sendCustomMessage(MESSAGE_CHANNEL, subscriber, payload);
-      logger.info('sendMediaInfoToSubscriber with data', { subscriber })
+    playerManager.addEventListener(cast.framework.events.EventType.PAUSE, () => {
+        tracking.pause()
+        sendMediaInfoToSubscriber()
     })
-    return true;
-  }
 
-  playerManager.addEventListener(
-    cast.framework.events.EventType.PAUSE,
-    () => sendMediaInfoToSubscriber()
-  );
+    playerManager.addEventListener(cast.framework.events.EventType.PLAY, () =>
+        sendMediaInfoToSubscriber(),
+    )
 
-  playerManager.addEventListener(
-    cast.framework.events.EventType.PLAY,
-    () => sendMediaInfoToSubscriber()
-  );
+    playerManager.addEventListener(cast.framework.events.EventType.PLAYING, () => {
+        if (store.loaded) {
+            return
+        }
 
-  playerManager.addEventListener(
-    cast.framework.events.EventType.MEDIA_FINISHED,
-    () => sendMediaInfoToSubscriber()
-  );
+        setStore({
+            loaded: true,
+        })
 
-  playerManager.addEventListener(
-    cast.framework.events.EventType.PLAYER_LOAD_COMPLETE,
-    () => sendMediaInfoToSubscriber()
-  );
+        let seekTime = 0
 
-  context.addEventListener(
-    cast.framework.system.EventType.SENDER_CONNECTED,
-    // type, target, g, defaultPrevented, data, senderId, userAgent
-    ({ senderId }) => {
-      logger.info('[chromecast] Sender connected', senderId);
-      subscribers.set(senderId, Date.now());
-      sendMediaInfoToSubscriber();
-    }
-  )
+        if (store.startPosition) {
+            seekTime = store.startPosition
+        } else {
+            if (
+                store.playbackType === Constants.playbackType.liveNow &&
+                Number.isFinite(store.duration)
+            ) {
+                seekTime = store.duration
+            }
+        }
 
-  context.addEventListener(
-    cast.framework.system.EventType.SENDER_DISCONNECTED,
-    ({ senderId }) => {
-      logger.info('remove senderId', senderId)
-      subscribers.delete(senderId);
-    }
-  )
+        playerManager.seek(seekTime)
+    })
 
-  context.addCustomMessageListener(MESSAGE_CHANNEL, ({ data, senderId }) => {
-    logger.info('received message', data)
+    playerManager.addEventListener(cast.framework.events.EventType.MEDIA_FINISHED, () => {
+        setStore({
+            loaded: false,
+        })
 
-    const { type = '' } = data;
+        sendMediaInfoToSubscriber()
+    })
 
-    switch (type) {
-      case 'GET_CURRENT_MEDIA': {
-        logger.info('Handle GET_CURRENT_MEDIA')
-        sendMediaInfoToSubscriber(senderId);
-        break;
-      }
-      default:
-        logger.info('Message not handled', { data, senderId, type })
-    }
-  })
+    playerManager.addEventListener(cast.framework.events.EventType.PLAYER_LOAD_COMPLETE, data => {
+        if (store.playbackType === Constants.playbackType.liveNow) {
+            const liveSeekableRange = playerManager.getLiveSeekableRange()
+            const duration = liveSeekableRange.end - liveSeekableRange.start
 
-  context.start({ playbackConfig });
+            if (duration) {
+                setStore({
+                    duration,
+                })
+            }
+        } else {
+          setStore({
+            duration: data.media.duration,
+          })
+        }
+
+        tracking.start()
+        sendMediaInfoToSubscriber()
+    })
+
+    playerManager.addEventListener(cast.framework.events.EventType.TIME_UPDATE, data => {
+        tracking.progress({ position: data.currentMediaTime })
+    })
+
+    playerManager.addEventListener(cast.framework.events.EventType.REQUEST_SEEK, data => {
+        tracking.seek({ position: data.requestData.currentTime })
+    })
+
+    context.addEventListener(
+        cast.framework.system.EventType.SENDER_CONNECTED,
+        // type, target, g, defaultPrevented, data, senderId, userAgent
+        ({ senderId }) => {
+            logger.info('[chromecast] Sender connected', senderId)
+            subscribers.set(senderId, Date.now())
+            sendMediaInfoToSubscriber()
+        },
+    )
+
+    context.addEventListener(
+        cast.framework.system.EventType.SENDER_DISCONNECTED,
+        ({ senderId }) => {
+            logger.info('remove senderId', senderId)
+            subscribers.delete(senderId)
+        },
+    )
+
+    context.addCustomMessageListener(MESSAGE_CHANNEL, ({ data, senderId }) => {
+        logger.info('received message', data)
+
+        const { type = '' } = data
+
+        switch (type) {
+            case 'GET_CURRENT_MEDIA': {
+                logger.info('Handle GET_CURRENT_MEDIA')
+                sendMediaInfoToSubscriber(senderId)
+                break
+            }
+            default:
+                logger.info('Message not handled', { data, senderId, type })
+        }
+    })
+
+    context.start({ playbackConfig })
 }
 
-export default initReceiver;
+export default initReceiver

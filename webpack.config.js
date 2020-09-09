@@ -10,7 +10,7 @@ const client = process.env.CLIENT;
 if (!client) {
   throw new Error('Expect CLIENT environement var to be set')
 }
-const clientConfigurationFile = `./configs/${client}.js`;
+const clientConfigurationFile = `./clients/${client}/config.js`;
 
 if (!fs.existsSync(clientConfigurationFile)) {
   throw new Error('Client configuration file not found');
@@ -34,6 +34,13 @@ module.exports = {
     contentBase: './dist',
     hot: true,
   }: {},
+
+  resolve: {
+    alias: {
+      'client-api': path.resolve(__dirname, `node_modules/volt-api/build/${client}.bundle.js`),
+      'client-helpers': path.resolve(__dirname, `clients/${client}/helpers.js`)
+    },
+  },
   module: {
     rules: [
       {
