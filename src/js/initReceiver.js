@@ -1,6 +1,6 @@
 import { Constants } from 'client-api'
 import { initApi, getPlaybackUrl, getCurrentContent } from './api'
-import { attachMessageListeners, sendMediaInfoToSubscriber } from './messaging'
+import { attachMessageListeners, sendMediaInfoToSubscriber, initPeriodicMediaInfoBroadcast } from './messaging'
 import { store, setStore } from './store'
 
 import * as tracking from './tracking'
@@ -38,7 +38,7 @@ const initReceiver = ({ logger }) => {
         return new Promise(resolve => {
             const { auth, config, ...customData } = request.media.customData
 
-            setStore({ ...customData, mediaId: request.media.contentId })
+            setStore({ ...customData, mediaId: request.media.contentId, loaded: false })
 
             initApi({
                 config,
@@ -69,11 +69,6 @@ const initReceiver = ({ logger }) => {
                             }
 
                             request.media.contentUrl = result.url
-
-                            // set to true when playback starts
-                            setStore({
-                                loaded: false,
-                            })
 
                             logger.info('Intercepting LOAD request done')
                             resolve(request)
@@ -156,9 +151,10 @@ const initReceiver = ({ logger }) => {
     })
 
     /* <><><><><><><><><><><><><><><><><><><><><>
-     * INITIALISE MESSAGE LISTENERS
+     * INITIALISE MESSAGE LISTENERS/EMITTERS
      <><><><><><><><><><><><><><><><><><><><><> */
     attachMessageListeners()
+    initPeriodicMediaInfoBroadcast()
 
     /* <><><><><><><><><><><><><><><><><><><><><>
      * START CONTEXT

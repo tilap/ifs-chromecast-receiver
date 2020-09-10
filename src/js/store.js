@@ -1,4 +1,4 @@
-let store = {
+const initState = {
     // ID of streaming content
     mediaId: undefined,
     // ID of metadata content
@@ -27,8 +27,12 @@ let store = {
     playerManager: null,
 }
 
+let store = { ...initState }
+
 const setStore = payload => {
     if (payload.content) {
+        payload.contentId = payload.content.id
+
         setMetadata({
             title: payload.content.title,
             image: {

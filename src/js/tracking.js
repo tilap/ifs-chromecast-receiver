@@ -3,8 +3,9 @@ import { Constants } from 'client-api'
 import { updatePlaybackData } from 'client-helpers'
 import logger from './logger'
 
-import { voltApi } from './api'
+import { voltApi, getNextLive } from './api'
 import { store, setStore } from './store'
+import { broadcastContentId } from './messaging'
 
 const { playbackType } = Constants
 
@@ -67,15 +68,20 @@ const checkSwap = () => {
             nextProgram: null,
         })
 
+        logger.info('<><><><><><><><><><><><><><><><><><><><>')
+        logger.info('< BROADCAST NEW CONTENT ID')
+        logger.info('<><><><><><><><><><><><><><><><><><><><>')
+        broadcastContentId()
+
         getNextLive({ channelId: proxyChannelId, timestamp: newEndTime }).then(newNextProgram => {
             setStore({
                 nextProgram: newNextProgram
             })
+
         })
     }
 
 }
-
 
 export const progress = throttle(({ position }) => {
     updatePlaybackData({

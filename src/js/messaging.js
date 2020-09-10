@@ -1,8 +1,9 @@
 import logger from './logger'
 import { store } from './store'
 
-export const MESSAGE_CHANNEL = 'urn:x-cast:com.reactnative.googlecast.voltmobile'
+let mediaInfoBroadcastInterval
 
+export const MESSAGE_CHANNEL = 'urn:x-cast:com.reactnative.googlecast.voltmobile'
 export const subscribers = new Map()
 
 export const broadcastMessage = ({ type, data }) => {
@@ -27,14 +28,17 @@ export const sendMediaInfoToSubscriber = subscriber => {
     const {
         playerManager,
         playbackType,
-        content,
+        contentId,
         mediaId,
         isTrailer,
         isRollingBuffer,
         isStartOver,
         contentType,
         duration,
+        loaded
     } = store
+
+    if(!loaded) return
 
     const mediaInfo = playerManager.getMediaInformation()
 
@@ -45,7 +49,7 @@ export const sendMediaInfoToSubscriber = subscriber => {
         duration,
         contentType,
         playbackType,
-        contentId: content ? content.id : undefined,
+        contentId,
         mediaId,
         isTrailer,
         isRollingBuffer,
@@ -58,6 +62,17 @@ export const sendMediaInfoToSubscriber = subscriber => {
     } else {
         broadcastMessage({ type, data })
     }
+}
+
+export const broadcastContentId = () => {
+    const { content, mediaId, loaded } = store
+
+    if (!content || !loaded) return
+
+    broadcastMessage({
+        type: 'CURRENT_CONTENT',
+        data: { contentId: content.id, mediaId },
+    })
 }
 
 export const attachMessageListeners = () => {
@@ -96,4 +111,14 @@ export const attachMessageListeners = () => {
                 logger.info('Message not handled', { data, senderId, type })
         }
     })
+}
+
+export const initPeriodicMediaInfoBroadcast = () => {
+    if(mediaInfoBroadcastInterval) {
+        clearInterval(mediaInfoBroadcastInterval)
+    }
+
+    mediaInfoBroadcastInterval = setInterval(() => {
+        sendMediaInfoToSubscriber()
+    }, 5000)
 }
