@@ -39,7 +39,7 @@ const setStore = payload => {
     if (payload.content) {
         payload.contentId = payload.content.id
 
-        setMetadata({
+        const metadata = {
             title: payload.content.title,
             image: {
                 src: payload.content.thumbnail,
@@ -50,7 +50,14 @@ const setStore = payload => {
                         ? 'landscape'
                         : 'portrait',
             },
-        })
+        }
+
+        if(store.isDynamicStream) {
+            metadata.sectionStartAbsoluteTime = payload.content.startTime / 1000
+            metadata.sectionDuration = payload.content.duration / 1000
+        }
+
+        setMetadata(metadata)
     }
 
     store = {
@@ -59,7 +66,7 @@ const setStore = payload => {
     }
 }
 
-const setMetadata = ({ title, image = {} }) => {
+const setMetadata = ({ title, image = {}, sectionStartAbsoluteTime, sectionDuration }) => {
     if (!store.playerManager) {
         return
     }
@@ -74,6 +81,14 @@ const setMetadata = ({ title, image = {} }) => {
         const size =
             image.format === 'landscape' ? { width: 960, height: 540 } : { width: 576, height: 864 }
         mediaInfo.metadata.images = [{ url: image.src, ...size }]
+    }
+
+    if(sectionStartAbsoluteTime) {
+        mediaInfo.metadata.sectionStartAbsoluteTime = sectionStartAbsoluteTime
+    }
+
+    if(sectionDuration) {
+        mediaInfo.metadata.sectionDuration = sectionDuration
     }
 
     store.playerManager.setMediaInformation(mediaInfo)

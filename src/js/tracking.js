@@ -5,7 +5,7 @@ import logger from './logger'
 
 import { voltApi, getNextLive } from './api'
 import { store, setStore } from './store'
-import { broadcastContentId, requestPcUnlock } from './messaging'
+import { broadcastContentId, requestPcUnlock, broadcastCurrentPosition } from './messaging'
 
 const { playbackType } = Constants
 
@@ -46,8 +46,8 @@ export const endSession = ({ reason }) => {
     }).subscribe()
 }
 
-const checkSwap = () => {
-    const { content, nextProgram, currentTime, duration, proxyChannelId, pcLevel, playerManager } = store
+const checkSwap = (currentTime) => {
+    const { content, nextProgram, duration, proxyChannelId, pcLevel, playerManager } = store
 
     if(!content || !duration || !nextProgram || !proxyChannelId) {
         return
@@ -83,13 +83,25 @@ export const progress = throttle(({ position }) => {
         position,
     })
     
+    if(store.isDynamicStream) {
+        const liveSeekableRange = store.playerManager.getLiveSeekableRange()
+        // logger.info('liveSeekableRange : ',liveSeekableRange)
+        // logger.info('position: ', position)
+
+        position = position - liveSeekableRange.start
+
+        setStore({
+            duration: liveSeekableRange.end - liveSeekableRange.start
+        })
+
+        checkSwap(position)
+    }
+
     setStore({
         currentTime: position,
     })
 
-    if([playbackType.liveNow, playbackType.liveStartOver, playbackType.dvrOngoing].includes(store.playbackType)) {
-        checkSwap()
-    }
+    broadcastCurrentPosition()
     
     if(!(progress % voltApi.config.bookmarkFrequency) && store.playbackType === playbackType.vod) {
         voltApi.platformApi.programApi.setBookmark({

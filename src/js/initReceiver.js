@@ -5,6 +5,8 @@ import { store, setStore } from './store'
 
 import * as tracking from './tracking'
 
+const { playbackType } = Constants
+
 const initReceiver = ({ logger }) => {
     /* <><><><><><><><><><><><><><><><><><><><><>
      * INITIALISATION
@@ -64,11 +66,24 @@ const initReceiver = ({ logger }) => {
                                 sessionId: result.sessionId,
                             })
 
-                            if (store.playbackType === Constants.playbackType.liveNow) {
+                            if (store.isDynamicStream) {
                                 request.media.streamType = cast.framework.messages.StreamType.LIVE
                             }
 
                             request.media.contentUrl = result.url
+
+                            // let metadata = new cast.framework.messages.GenericMediaMetadata();
+
+                            // if(store.isDynamicStream) {
+
+                            //     logger.info('<< duration >>', content.duration)
+
+                            //     metadata.sectionStartAbsoluteTime = content.startTime / 1000
+                            //     metadata.sectionDuration = content.duration / 1000
+                            // }
+
+                            // request.media.metadata = metadata;
+
 
                             logger.info('Intercepting LOAD request done')
                             resolve(request)
@@ -129,7 +144,7 @@ const initReceiver = ({ logger }) => {
     playerManager.addEventListener(cast.framework.events.EventType.PLAYER_LOAD_COMPLETE, () => {
         const mediaInfo = playerManager.getMediaInformation()
 
-        if (store.playbackType === Constants.playbackType.liveNow) {
+        if (store.isDynamicStream) {
             const liveSeekableRange = playerManager.getLiveSeekableRange()
             mediaInfo.duration = liveSeekableRange.end - liveSeekableRange.start
         }

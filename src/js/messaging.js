@@ -86,6 +86,28 @@ export const requestPcUnlock = ({ contentId, title }) => {
     sendMediaInfoToSubscriber()
 }
 
+export const broadcastCurrentPosition = () => {
+    broadcastMessage({
+        type: 'CURRENT_POSITION',
+        data: {
+            currentTime: store.currentTime,
+            duration: store.duration,
+        }
+    })
+}
+
+const handleSeek = (position) => {
+    const { playerManager, isDynamicStream } = store
+    if(!playerManager) return
+
+    if(isDynamicStream) {
+        const liveSeekableRange = playerManager.getLiveSeekableRange()
+        playerManager.seek(position + liveSeekableRange.start)
+    } else {
+        playerManager.seek(position)
+    }
+}
+
 export const attachMessageListeners = () => {
     const { context } = store
 
@@ -110,12 +132,16 @@ export const attachMessageListeners = () => {
     context.addCustomMessageListener(MESSAGE_CHANNEL, ({ data, senderId }) => {
         logger.info('received message', data)
 
-        const { type = '' } = data
+        const { type = '', data: payload = {} } = data
 
         switch (type) {
             case 'GET_CURRENT_MEDIA': {
                 logger.info('Handle GET_CURRENT_MEDIA')
                 sendMediaInfoToSubscriber(senderId)
+                break
+            }
+            case 'SEEK_REQUEST': {
+                handleSeek(payload.position)
                 break
             }
             default:
