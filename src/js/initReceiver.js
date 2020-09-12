@@ -38,7 +38,7 @@ const initReceiver = ({ logger }) => {
         return new Promise(resolve => {
             const { auth, config, ...customData } = request.media.customData
 
-            setStore({ ...customData, mediaId: request.media.contentId, loaded: false })
+            setStore({ ...customData, mediaId: request.media.contentId, loaded: false, pcLock: { isLocked: false, contentId: null, title: '' } })
 
             initApi({
                 config,

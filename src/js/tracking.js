@@ -5,7 +5,7 @@ import logger from './logger'
 
 import { voltApi, getNextLive } from './api'
 import { store, setStore } from './store'
-import { broadcastContentId } from './messaging'
+import { broadcastContentId, requestPcUnlock } from './messaging'
 
 const { playbackType } = Constants
 
@@ -47,7 +47,7 @@ export const endSession = ({ reason }) => {
 }
 
 const checkSwap = () => {
-    const { content, nextProgram, currentTime, duration, proxyChannelId } = store
+    const { content, nextProgram, currentTime, duration, proxyChannelId, pcLevel, playerManager } = store
 
     if(!content || !duration || !nextProgram || !proxyChannelId) {
         return
@@ -56,11 +56,6 @@ const checkSwap = () => {
     const currentTimestamp = ((Date.now() / 1000) - duration) + currentTime
     const endTimeInSecs = content.endTime / 1000
     
-    logger.info('- +++++++++++++++++++++++++++++++++++++++++++++++++ -')
-    logger.info(' -> currentTimestamp <- ', new Date(currentTimestamp * 1000))
-    logger.info(' -> endTime <- ', new Date(endTimeInSecs * 1000))
-    logger.info('- +++++++++++++++++++++++++++++++++++++++++++++++++ -')
-    
     if(currentTimestamp >= endTimeInSecs) {
         const newEndTime = nextProgram.endTime
         setStore({
@@ -68,19 +63,19 @@ const checkSwap = () => {
             nextProgram: null,
         })
 
-        logger.info('<><><><><><><><><><><><><><><><><><><><>')
-        logger.info('< BROADCAST NEW CONTENT ID')
-        logger.info('<><><><><><><><><><><><><><><><><><><><>')
         broadcastContentId()
+    
+        if(nextProgram.isRestricted(pcLevel)) {
+            playerManager.stop()
+            requestPcUnlock({ contentId: nextProgram.id, title: nextProgram.title })
+        }
 
         getNextLive({ channelId: proxyChannelId, timestamp: newEndTime }).then(newNextProgram => {
             setStore({
                 nextProgram: newNextProgram
             })
-
         })
     }
-
 }
 
 export const progress = throttle(({ position }) => {

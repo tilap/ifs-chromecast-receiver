@@ -21,6 +21,12 @@ const initState = {
     // next metadata content (only applicable for liveNow streams)
     nextProgram: null,
 
+    pcLock: {
+        isLocked: false,
+        contentId: null,
+        title: null
+    },
+
     // The current receiver context
     context: null,
     // controls chromecast player
@@ -73,4 +79,13 @@ const setMetadata = ({ title, image = {} }) => {
     store.playerManager.setMediaInformation(mediaInfo)
 }
 
-export { store, setStore, setMetadata }
+const setPcLock = payload => {
+    setStore({
+        pcLock: {
+            ...store.pcLock,
+            ...payload
+        }
+    })
+}
+
+export { store, setStore, setMetadata, setPcLock }

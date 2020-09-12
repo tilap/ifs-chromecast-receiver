@@ -1,5 +1,7 @@
 import logger from './logger'
-import { store } from './store'
+import { store, setPcLock } from './store'
+
+const MEDIA_INFO_BROADCAST_INTERVAL = 5000
 
 let mediaInfoBroadcastInterval
 
@@ -35,14 +37,12 @@ export const sendMediaInfoToSubscriber = subscriber => {
         isStartOver,
         contentType,
         duration,
-        loaded
+        pcLock,
     } = store
-
-    if(!loaded) return
 
     const mediaInfo = playerManager.getMediaInformation()
 
-    const { tracks } = mediaInfo
+    const { tracks } = mediaInfo || {}
 
     const type = 'CURRENT_MEDIA'
     const data = {
@@ -55,6 +55,7 @@ export const sendMediaInfoToSubscriber = subscriber => {
         isRollingBuffer,
         isStartOver,
         tracks,
+        pcLock,
     }
 
     if (subscriber) {
@@ -65,14 +66,24 @@ export const sendMediaInfoToSubscriber = subscriber => {
 }
 
 export const broadcastContentId = () => {
-    const { content, mediaId, loaded } = store
+    const { content, mediaId } = store
 
-    if (!content || !loaded) return
+    if (!content) return
 
     broadcastMessage({
         type: 'CURRENT_CONTENT',
         data: { contentId: content.id, mediaId },
     })
+}
+
+export const requestPcUnlock = ({ contentId, title }) => {
+    setPcLock({
+        isLocked: true,
+        contentId,
+        title,
+    })
+
+    sendMediaInfoToSubscriber()
 }
 
 export const attachMessageListeners = () => {
@@ -120,5 +131,5 @@ export const initPeriodicMediaInfoBroadcast = () => {
 
     mediaInfoBroadcastInterval = setInterval(() => {
         sendMediaInfoToSubscriber()
-    }, 5000)
+    }, MEDIA_INFO_BROADCAST_INTERVAL)
 }
