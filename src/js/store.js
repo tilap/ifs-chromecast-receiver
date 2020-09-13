@@ -103,4 +103,13 @@ const setPcLock = payload => {
     })
 }
 
-export { store, setStore, setMetadata, setPcLock }
+const resetStore = () => {
+    store = {
+        ...initState,
+        pcLock: store.pcLock,
+        playerManager: store.playerManager,
+        context: store.context,
+    }
+}
+
+export { store, setStore, setMetadata, setPcLock, resetStore }

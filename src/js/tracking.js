@@ -49,7 +49,7 @@ export const endSession = ({ reason }) => {
 const checkSwap = (currentTime) => {
     const { content, nextProgram, duration, proxyChannelId, pcLevel, playerManager } = store
 
-    if(!content || !duration || !nextProgram || !proxyChannelId) {
+    if(!content || !duration || !proxyChannelId) {
         return
     }
 
@@ -57,7 +57,6 @@ const checkSwap = (currentTime) => {
     const endTimeInSecs = content.endTime / 1000
     
     if(currentTimestamp >= endTimeInSecs) {
-        const newEndTime = nextProgram.endTime
         setStore({
             content: nextProgram,
             nextProgram: null,
@@ -65,16 +64,19 @@ const checkSwap = (currentTime) => {
 
         broadcastContentId()
     
-        if(nextProgram.isRestricted(pcLevel)) {
+        if(!nextProgram || nextProgram.isRestricted(pcLevel)) {
             playerManager.stop()
-            requestPcUnlock({ contentId: nextProgram.id, title: nextProgram.title })
+            requestPcUnlock({ contentId: nextProgram ? nextProgram.id : null, title: nextProgram ? nextProgram.title : '' })
+        } else {
+            const newEndTime = nextProgram.endTime
+    
+            getNextLive({ channelId: proxyChannelId, timestamp: newEndTime }).then(newNextProgram => {
+                setStore({
+                    nextProgram: newNextProgram
+                })
+            })
         }
 
-        getNextLive({ channelId: proxyChannelId, timestamp: newEndTime }).then(newNextProgram => {
-            setStore({
-                nextProgram: newNextProgram
-            })
-        })
     }
 }
 

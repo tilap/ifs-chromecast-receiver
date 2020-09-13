@@ -1,12 +1,12 @@
-import { from } from 'rxjs'
-import { map, mergeMap } from 'rxjs/operators'
 import { Constants } from 'client-api'
 import { getLicenseServerUrl, convertStreamUrl } from 'client-helpers'
-import { voltApi } from './voltApi'
-import { getChannelRollingBuffer } from './metaData'
+import { from } from 'rxjs'
+import { map, mergeMap } from 'rxjs/operators'
 import { store } from '../store'
 
 import { promisifyObservable } from './helpers'
+import { getChannelRollingBuffer } from './metaData'
+import { voltApi } from './voltApi'
 
 const { platform, playbackType } = Constants
 
@@ -16,7 +16,8 @@ const parseResult$ = result => {
         channelPlatformId: store.platformChannelId,
         isLive: store.content.isLive(),
         isDvr: store.content.isDvr(),
-        isDvrOngoing: store.content.isDvr() && store.content.isOngoing,
+        isDvrOngoing:
+            store.content.isDvr() && store.playbackType === Constants.playbackType.dvrOngoing,
     })
 
     return from(
@@ -31,20 +32,18 @@ const parseResult$ = result => {
 
 const getVodUrl = () => {
     return promisifyObservable(
-        voltApi.platformApi.programApi
-            .getProgramPlatformId(store.mediaId, false)
-            .pipe(
-                map(data => {
-                    return data && data.playBackPlatformId
-                }),
-                mergeMap(playbackContentId => {
-                    return voltApi.platformApi.playerApi.getVodStreamUrl(
-                        playbackContentId,
-                        platform.chrome,
-                    )
-                }),
-                mergeMap(parseResult$),
-            ),
+        voltApi.platformApi.programApi.getProgramPlatformId(store.mediaId, false).pipe(
+            map(data => {
+                return data && data.playBackPlatformId
+            }),
+            mergeMap(playbackContentId => {
+                return voltApi.platformApi.playerApi.getVodStreamUrl(
+                    playbackContentId,
+                    platform.chrome,
+                )
+            }),
+            mergeMap(parseResult$),
+        ),
     )
 }
 
@@ -103,7 +102,9 @@ const getDvrUrl = () => {
                   voltApi.platformApi.playerApi
                       .getDvrStreamUrl({
                           id: store.mediaId,
-                          isOngoing: store.content.isDvr() && store.content.isOngoing(),
+                          isOngoing:
+                              store.content.isDvr() &&
+                              store.playbackType === Constants.playbackType.dvrOngoing,
                           startTime: store.content.startTime,
                           rollingBufferId: store.rollingBufferId,
                           platform: platform.chrome,

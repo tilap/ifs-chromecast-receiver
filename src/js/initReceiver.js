@@ -1,11 +1,9 @@
 import { Constants } from 'client-api'
 import { initApi, getPlaybackUrl, getCurrentContent } from './api'
 import { attachMessageListeners, sendMediaInfoToSubscriber, initPeriodicMediaInfoBroadcast } from './messaging'
-import { store, setStore } from './store'
+import { store, setStore, resetStore } from './store'
 
 import * as tracking from './tracking'
-
-const { playbackType } = Constants
 
 const initReceiver = ({ logger }) => {
     /* <><><><><><><><><><><><><><><><><><><><><>
@@ -35,9 +33,9 @@ const initReceiver = ({ logger }) => {
      <><><><><><><><><><><><><><><><><><><><><> */
     playerManager.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, request => {
         // castDebugLogger.info(LOG_TAG, 'Intercepting load request');
-        logger.info('Intercepting load request')
+        // logger.info('Intercepting load request')
 
-        return new Promise(resolve => {
+        return new Promise((resolve, reject) => {
             const { auth, config, ...customData } = request.media.customData
 
             setStore({ ...customData, mediaId: request.media.contentId, loaded: false, pcLock: { isLocked: false, contentId: null, title: '' } })
@@ -66,6 +64,9 @@ const initReceiver = ({ logger }) => {
                                 sessionId: result.sessionId,
                             })
 
+                            logger.info('<<< DYNAMIC ??? >>>', store.isDynamicStream)
+                            logger.info('< playback type >', store.playbackType)
+
                             if (store.isDynamicStream) {
                                 request.media.streamType = cast.framework.messages.StreamType.LIVE
                             }
@@ -90,6 +91,10 @@ const initReceiver = ({ logger }) => {
                         },
                         err => {
                             logger.info('ERROR', err)
+                            playerManager.stop()
+                            logger.info('STOPSTOPSTOPSTOPSTOPSTOPSTOPSTOPSTOP')
+                            // resetStore()
+                            reject(err)
                         },
                     )
                 })
@@ -109,9 +114,12 @@ const initReceiver = ({ logger }) => {
     )
 
     playerManager.addEventListener(cast.framework.events.EventType.PLAYING, () => {
+        logger.info(' <<< PLAY >>>')
         if (store.loaded) {
             return
         }
+        
+        logger.info('<><><><><><><><><><><><><><><><><><>')
 
         setStore({
             loaded: true,
@@ -130,15 +138,24 @@ const initReceiver = ({ logger }) => {
             }
         }
 
+        logger.info('SEEK : ', seekTime)
+
         playerManager.seek(seekTime)
+
+        tracking.start()
+
+        logger.info('<><><><><><><><><><><><><><><><><><>')
     })
 
     playerManager.addEventListener(cast.framework.events.EventType.MEDIA_FINISHED, () => {
-        setStore({
-            loaded: false,
-        })
-
+        logger.info('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!')
+        logger.info(' <><><> STOP <><><> ')
+        logger.info('!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!')
+        
+        tracking.endSession({ reason: Constants.session.endReasons.unknown  })
+        
         sendMediaInfoToSubscriber()
+        resetStore()
     })
 
     playerManager.addEventListener(cast.framework.events.EventType.PLAYER_LOAD_COMPLETE, () => {
@@ -153,8 +170,11 @@ const initReceiver = ({ logger }) => {
             duration: mediaInfo.duration,
         })
 
-        tracking.start()
         sendMediaInfoToSubscriber()
+
+        logger.info('< LOADED >')
+
+        playerManager.seek(1)
     })
 
     playerManager.addEventListener(cast.framework.events.EventType.TIME_UPDATE, data => {

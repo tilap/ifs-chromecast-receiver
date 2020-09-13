@@ -1,5 +1,5 @@
 import logger from './logger'
-import { store, setPcLock } from './store'
+import { store, setPcLock, setStore } from './store'
 
 const MEDIA_INFO_BROADCAST_INTERVAL = 5000
 
@@ -38,7 +38,10 @@ export const sendMediaInfoToSubscriber = subscriber => {
         contentType,
         duration,
         pcLock,
+        loaded,
     } = store
+
+    if(!loaded) return
 
     const mediaInfo = playerManager.getMediaInformation()
 
@@ -142,6 +145,20 @@ export const attachMessageListeners = () => {
             }
             case 'SEEK_REQUEST': {
                 handleSeek(payload.position)
+                break
+            }
+            case 'SET_PC_LEVEL': {
+                setStore({ pcLevel: payload.pcLevel })
+                break
+            }
+            case 'SELECT_AUDIO_TRACK': {
+                logger.info('< SELECT_AUDIO_TRACK >', payload)
+                const audioTracksManager = store.playerManager.getAudioTracksManager()
+                // Set the first matching language audio track to be active
+                audioTracksManager.setActiveByLanguage(payload.language)
+
+                logger.info('<> ACTIVE <>', audioTracksManager.getActiveTrack())
+
                 break
             }
             default:
