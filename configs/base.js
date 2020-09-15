@@ -4,13 +4,6 @@ module.exports = {
   version: pckg.version,
   html: {
     title: pckg.name,
-  },
-};
-
-module.exports = {
-  version: pckg.version,
-  html: {
-    title: pckg.name,
     ui: {
       "playback-logo-image": "",
       "theme-hue": 100,
