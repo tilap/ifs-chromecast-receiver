@@ -1,12 +1,6 @@
-import logger, { initLogger } from './logger'
+import logger from './logger'
 import initReceiver from './initReceiver';
-import enableCastDebugLogger from './enableCastDebugLogger' 
-
-try {
-  initLogger();
-} catch(error) {
-  logger.info('initLogger failed', { error })
-}
+import enableCastDebugLogger from './enableCastDebugLogger'
 
 try {
   enableCastDebugLogger({ logger });

@@ -1,4 +1,5 @@
 const { CleanWebpackPlugin } = require('clean-webpack-plugin');
+const { DefinePlugin } = require('webpack');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 const path = require('path');
 const pckg = require('./package.json');
@@ -19,6 +20,7 @@ const config = merge(require('./configs/base.js'), require(clientConfigurationFi
 
 // Build version. Use default package.json version or the custom one provided in ENV var
 const version = process.env.BUILD_VERSION || pckg.version || 'n/a';
+const withDevTools = Boolean(['1', 'yes', 'true'].includes(process.env.WITH_DEV_TOOLS));
 
 const isDev = process.env.NODE_ENV === 'development';
 const mode = isDev ? 'development' : 'production';
@@ -56,11 +58,17 @@ module.exports = {
     new CleanWebpackPlugin({
       cleanStaleWebpackAssets: !isDev,
     }),
+    new DefinePlugin({
+      VERSION: JSON.stringify(version),
+      WITH_DEV_TOOLS: withDevTools,
+      'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV)
+    }),
     new HtmlWebpackPlugin({
       template: './src/html/index.ejs',
       templateParameters: {
         mode,
         version,
+        withDevTools,
         ...config.html,
       },
       scriptLoading: 'defer',

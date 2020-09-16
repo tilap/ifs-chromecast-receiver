@@ -5,18 +5,20 @@
     <title><%= title %></title>
     <script src="//www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
 
-    <% if (mode === 'development') { %>
+    <% if (withDevTools) { %>
       <!-- Cast Debug Logger -->
       <script src="//www.gstatic.com/cast/sdk/libs/devtools/debug_layer/caf_receiver_logger.js"></script>
-      <!-- Disable cache -->
-      <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-      <meta http-equiv="Pragma" content="no-cache" />
-      <meta http-equiv="Expires" content="0" />
     <% } %>
+
+    <!-- Disable cache -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
   </head>
 
   <body>
     <cast-media-player></cast-media-player>
+
     <!-- see https://developers.google.com/cast/docs/caf_receiver/customize_ui -->
     <style>
       body {
@@ -29,8 +31,12 @@
       }
     </style>
 
+    <% if (withDevTools) { %>
+      <div id="logs" style="position: absolute; z-index: 1000; top: 20px; right: 40px; max-width: 800px; background: rgba(0,0,0,.6); color: #fff; border: 1px solid rgba(255,0,0,.5);; padding: 5px; padding: 5px; font-size: 10px"></div>
+    <% } %>
+
     <div style="position: absolute; z-index: 1000; bottom: 15px; left: 50%; width: 200px; margin-left: -100px; text-align: center; color: #fff; font-size: 10px; font-family: Verdana, Geneva, sans-serif;">
-      Version <%= version %>
+      Version <%= version %> <%= withDevTools ? '(with dev tools)' : '' %>
     </div>
   </body>
 </html>
