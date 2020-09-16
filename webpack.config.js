@@ -11,12 +11,14 @@ if (!client) {
   throw new Error('Expect CLIENT environement var to be set')
 }
 const clientConfigurationFile = `./clients/${client}/config.js`;
-
 if (!fs.existsSync(clientConfigurationFile)) {
   throw new Error('Client configuration file not found');
 }
 
 const config = merge(require('./configs/base.js'), require(clientConfigurationFile));
+
+// Build version. Use default package.json version or the custom one provided in ENV var
+const version = process.env.BUILD_VERSION || pckg.version || 'n/a';
 
 const isDev = process.env.NODE_ENV === 'development';
 const mode = isDev ? 'development' : 'production';
@@ -58,6 +60,7 @@ module.exports = {
       template: './src/html/index.ejs',
       templateParameters: {
         mode,
+        version,
         ...config.html,
       },
       scriptLoading: 'defer',
